@@ -10,53 +10,24 @@ import shutil
 from collections import Counter
 from pathlib import Path
 
-import cv2
 import numpy as np
 import yaml
 from PIL import Image, ImageOps
-from pycocotools import mask as mask_utils
 
 from castus_vision.coco_io import image_path
+from castus_vision.data.mask_export import inspect_mask_export
 from castus_vision.data.split import SPLITS
 
 
 def annotation_to_polygon(ann: dict, width: int, height: int) -> tuple[list[float] | None, str]:
     """Return (flat normalised polygon [x1,y1,...] or None, note).
 
-    Notes: "" normal, "multi_part_largest_kept" when parts were dropped,
-    "tiny_pixel_footprint" when the mask is too small for a contour polygon.
+    Unsupported masks return None and a reason; the containing image must be excluded.
     """
-    seg = ann["segmentation"]
-    if isinstance(seg, list) and len(seg) == 1:
-        pts = np.asarray(seg[0], dtype=np.float32).reshape(-1, 2)
-        return _normalise(pts, width, height), ""
-
-    if isinstance(seg, list):
-        rle = mask_utils.merge(mask_utils.frPyObjects(seg, height, width))
-    else:
-        counts = seg["counts"]
-        rle = {"size": seg["size"], "counts": counts.encode() if isinstance(counts, str) else counts}
-    mask = np.ascontiguousarray(mask_utils.decode(rle).astype(np.uint8))
-    contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-    if not contours:
-        return None, "empty_mask"
-    note = ""
-    if len(contours) > 1:
-        contours = sorted(contours, key=cv2.contourArea, reverse=True)
-        kept = float(mask[cv2.drawContours(np.zeros_like(mask), contours[:1], -1, 1, -1) > 0].sum())
-        if kept / max(float(mask.sum()), 1.0) < 0.9:
-            note = "multi_part_largest_kept"
-    c = contours[0]
-    if len(c) < 3:
-        x, y, w, h = cv2.boundingRect(c)
-        pts = np.array([[x, y], [x + w, y], [x + w, y + h], [x, y + h]], dtype=np.float32)
-        return _normalise(pts, width, height), "tiny_pixel_footprint"
-    c = cv2.approxPolyDP(c, 0.5, True)
-    if len(c) < 3:
-        x, y, w, h = cv2.boundingRect(c)
-        pts = np.array([[x, y], [x + w, y], [x + w, y + h], [x, y + h]], dtype=np.float32)
-        return _normalise(pts, width, height), "tiny_pixel_footprint"
-    return _normalise(c.reshape(-1, 2).astype(np.float32), width, height), note
+    inspected = inspect_mask_export(ann, width, height)
+    if inspected["reason"]:
+        return None, inspected["reason"]
+    return _normalise(inspected["polygon"], width, height), ""
 
 
 def _normalise(pts: np.ndarray, width: int, height: int) -> list[float]:
@@ -96,10 +67,15 @@ def export_yolo(coco: dict, assignment: dict, out_dir: Path, link: bool = False)
         anns.setdefault(a["image_id"], []).append(a)
 
     stats = Counter()
+    annotation_counts = Counter(a["image_id"] for a in coco["annotations"])
     for im in coco["images"]:
         split = assignment.get(im["key"])
         if not split:
             continue
+        if im.get("has_unverified_objects"):
+            raise ValueError(f"{im['key']}: refusing to export an image with unverified objects")
+        if not annotation_counts[im["id"]]:
+            raise ValueError(f"{im['key']}: refusing to export an image with no annotations")
         stem = im["key"].replace("/", "_")
         stem, ext = os.path.splitext(stem)
         _write_image(image_path(coco, im), out_dir / "images" / split / f"{stem}{ext.lower()}", link)
@@ -107,8 +83,7 @@ def export_yolo(coco: dict, assignment: dict, out_dir: Path, link: bool = False)
         for a in anns.get(im["id"], []):
             poly, note = annotation_to_polygon(a, im["width"], im["height"])
             if poly is None:
-                stats["skipped_empty_mask"] += 1
-                continue
+                raise ValueError(f"{im['key']} annotation {a['id']}: unsupported mask ({note}); exclude the image")
             if note:
                 stats[note] += 1
             lines.append(f"{a['category_id']} " + " ".join(f"{v:.6f}" for v in poly))

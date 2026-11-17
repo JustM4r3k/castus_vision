@@ -1,13 +1,16 @@
-# TACO (annotations.json) -> CASTUS classes.
-# Values: a CASTUS class name, "ignore" (never used as a label), or "review"
-# (undecided: excluded from training and listed in the import report).
-# DRAFT: entries marked "# DECIDE" need project-owner confirmation.
+# TACO source categories -> CASTUS taxonomy.
+# Valid actions: a CASTUS class name, 'review', or 'ignore'.
+# 'review' means the object IS present but its target class needs verification.
+# The importer flags any image containing review/ignore annotations.
+# IMPORTANT: the dataset builder/exporter must exclude such images from ordinary
+# supervised training unless all target objects have been resolved/annotated.
+# Do not treat an unlabelled visible object as background.
 dataset: taco
 labels:
   "Aluminium foil": metal_other
   "Battery": other_trash
-  "Aluminium blister pack": metal_other          # DECIDE: metal/plastic composite
-  "Carded blister pack": plastic_other             # DECIDE: paper/plastic composite
+  "Aluminium blister pack": review      # mixed foil/plastic: visually verify material policy
+  "Carded blister pack": review         # mixed paper/plastic packaging
   "Other plastic bottle": plastic_bottle
   "Clear plastic bottle": plastic_bottle
   "Glass bottle": glass
@@ -20,11 +23,11 @@ labels:
   "Toilet tube": paper_cardboard
   "Other carton": paper_cardboard
   "Egg carton": paper_cardboard
-  "Drink carton": plastic_bottle                    # DECIDE: laminated carton (paper/plastic/foil)
+  "Drink carton": paper_cardboard       # composite carton; object-type rule, NOT a plastic bottle
   "Corrugated carton": paper_cardboard
   "Meal carton": paper_cardboard
   "Pizza box": paper_cardboard
-  "Paper cup": plastic_other                       # DECIDE: usually plastic-lined
+  "Paper cup": paper_cardboard          # paper-dominant cup, possibly plastic-lined
   "Disposable plastic cup": plastic_other
   "Foam cup": plastic_other
   "Glass cup": glass
@@ -39,28 +42,28 @@ labels:
   "Wrapping paper": paper_cardboard
   "Normal paper": paper_cardboard
   "Paper bag": paper_cardboard
-  "Plastified paper bag": plastic_other            # DECIDE (0 instances in TACO)
+  "Plastified paper bag": review         # laminated bag; verify policy if samples appear
   "Plastic film": plastic_other
   "Six pack rings": plastic_other
   "Garbage bag": plastic_other
   "Other plastic wrapper": plastic_other
   "Single-use carrier bag": plastic_other
   "Polypropylene bag": plastic_other
-  "Crisp packet": plastic_other
+  "Crisp packet": plastic_other        # common plastic/metalized flexible packaging
   "Spread tub": plastic_other
   "Tupperware": plastic_other
   "Disposable food container": plastic_other
   "Foam food container": plastic_other
   "Other plastic container": plastic_other
-  "Plastic glooves": plastic_other
+  "Plastic glooves": plastic_other      # source spelling intentionally preserved
   "Plastic utensils": plastic_other
   "Pop tab": metal_other
-  "Rope & strings": other_trash                  # DECIDE: material unknown
+  "Rope & strings": review              # material unknown in TACO: unlike BePLi
   "Scrap metal": metal_other
   "Shoe": other_trash
-  "Squeezable tube": plastic_other                 # DECIDE: plastic or metal
+  "Squeezable tube": review             # can be plastic, metal, or laminated
   "Plastic straw": plastic_other
   "Paper straw": paper_cardboard
   "Styrofoam piece": plastic_other
-  "Unlabeled litter": ignore                # litter of unknown type: image is not a clean negative
+  "Unlabeled litter": review           # must NEVER be treated as clean background
   "Cigarette": other_trash

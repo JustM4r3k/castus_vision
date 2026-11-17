@@ -1,7 +1,7 @@
 """Build per-source image list files over the exported YOLO dataset.
 
 Ultralytics accepts a .txt file of image paths as a split. Paths starting with "./" are resolved relative to the
-list file's folder, so the lists stay valid when datasets/yolo is copied to another machine. Labels are found by
+list file's folder, so the lists stay valid when the exported dataset is copied to another machine. Labels are found by
 Ultralytics through the /images/ -> /labels/ substitution, so no data is duplicated.
 
 Source is read from the exported file name prefix (`<source>_...`), set by export_yolo.

@@ -1,9 +1,11 @@
 import numpy as np
+import pytest
 from PIL import Image
 from pycocotools import mask as mask_utils
 
 from castus_vision.data.dedup import cluster_images
-from castus_vision.data.export_yolo import annotation_to_polygon
+from castus_vision.data.export_yolo import annotation_to_polygon, export_yolo
+from castus_vision.data.mask_export import inspect_mask_export
 from castus_vision.data.split import assign_splits, check_leakage
 
 
@@ -13,7 +15,8 @@ def _coco(n_groups=60, per_group=3):
         for j in range(per_group):
             i = len(images) + 1
             images.append({"id": i, "key": f"s{g % 2}/{g}_{j}.jpg", "source": f"s{g % 2}", "width": 100, "height": 100})
-            anns.append({"id": i, "image_id": i, "category_id": g % 3, "area": 100.0})
+            anns.append({"id": i, "image_id": i, "category_id": g % 3, "area": 100.0,
+                         "segmentation": [[1, 1, 11, 1, 11, 11, 1, 11]]})
     cats = [{"id": c, "name": f"c{c}"} for c in range(3)]
     return {"images": images, "annotations": anns, "categories": cats}
 
@@ -47,6 +50,86 @@ def test_unlabeled_images_excluded():
     assert list(ex.values()) == ["no_annotations"] and len(a) == 1
 
 
+def test_unverified_and_unrepresentable_masks_are_excluded():
+    coco = _coco(3, 1)
+    coco["images"][0]["has_unverified_objects"] = True
+    coco["images"][0]["unverified_reasons"] = ["review:Unlabeled litter"]
+    coco["annotations"][1]["segmentation"] = [[1, 1, 4, 1, 4, 4, 1, 4], [20, 20, 23, 20, 23, 23, 20, 23]]
+    groups = {im["key"]: im["key"] for im in coco["images"]}
+    assignment, excluded, _ = assign_splits(
+        coco, groups, {"train": 1.0, "val": 0.0, "test": 0.0}, 1
+    )
+    assert len(assignment) == 1
+    assert excluded[coco["images"][0]["key"]] == "unverified:review:Unlabeled litter"
+    assert excluded[coco["images"][1]["key"]] == "mask_export:unsupported_multipart"
+
+
+def test_mask_export_round_trip_rejects_multipart_holes_and_tiny_masks():
+    single = np.zeros((32, 32), np.uint8)
+    single[4:12, 6:15] = 1
+    encoded = mask_utils.encode(np.asfortranarray(single))
+    accepted = inspect_mask_export(
+        {"segmentation": {"size": [32, 32], "counts": encoded["counts"].decode()}}, 32, 32
+    )
+    assert accepted["reason"] is None
+    assert accepted["iou"] == 1.0
+    assert accepted["retained_area"] == accepted["area"]
+
+    multipart = np.zeros_like(single)
+    multipart[2:9, 2:9] = 1
+    multipart[20:24, 20:24] = 1
+    encoded = mask_utils.encode(np.asfortranarray(multipart))
+    result = inspect_mask_export(
+        {"segmentation": {"size": [32, 32], "counts": encoded["counts"].decode()}}, 32, 32
+    )
+    assert result["reason"] == "unsupported_multipart" and result["components"] == 2
+
+    hole = np.zeros_like(single)
+    hole[3:20, 3:20] = 1
+    hole[8:15, 8:15] = 0
+    encoded = mask_utils.encode(np.asfortranarray(hole))
+    result = inspect_mask_export(
+        {"segmentation": {"size": [32, 32], "counts": encoded["counts"].decode()}}, 32, 32
+    )
+    assert result["reason"] == "unsupported_holes" and result["holes"] == 1
+
+    tiny = np.zeros_like(single)
+    tiny[5, 6] = 1
+    encoded = mask_utils.encode(np.asfortranarray(tiny))
+    result = inspect_mask_export(
+        {"segmentation": {"size": [32, 32], "counts": encoded["counts"].decode()}}, 32, 32
+    )
+    assert result["reason"] == "tiny_mask"
+
+
+def test_export_defensively_rejects_a_flagged_image(tmp_path):
+    coco = {
+        "images": [{"id": 1, "key": "t/a.jpg", "has_unverified_objects": True}],
+        "annotations": [{"id": 1, "image_id": 1}],
+        "categories": [],
+    }
+    with pytest.raises(ValueError, match="unverified objects"):
+        export_yolo(coco, {"t/a.jpg": "train"}, tmp_path / "export")
+
+
+def test_export_writes_a_supported_instance_without_dropping_its_label(tmp_path):
+    source = tmp_path / "source"
+    source.mkdir()
+    Image.new("RGB", (32, 32)).save(source / "a.png")
+    coco = {
+        "info": {"image_roots": {"t": str(source)}},
+        "images": [{"id": 1, "key": "t/a.png", "source": "t", "file_name": "a.png",
+                    "width": 32, "height": 32}],
+        "annotations": [{"id": 1, "image_id": 1, "category_id": 0, "area": 100,
+                         "segmentation": [[2, 2, 12, 2, 12, 12, 2, 12]]}],
+        "categories": [{"id": 0, "name": "can"}],
+    }
+    stats = export_yolo(coco, {"t/a.png": "train"}, tmp_path / "yolo")
+    label = (tmp_path / "yolo/labels/train/t_a.txt").read_text(encoding="utf-8")
+    assert stats["instances"] == 1
+    assert label.startswith("0 ") and len(label.split()) >= 7
+
+
 def test_cluster_by_hash():
     base = "00" * 32
     near = "01" + "00" * 31  # 1 bit apart
@@ -66,9 +149,9 @@ def test_polygon_conversion_rle_and_multipart():
     m[30:32, 30:32] = 1
     rle = mask_utils.encode(np.asfortranarray(m))
     poly, note = annotation_to_polygon({"segmentation": {"size": [40, 40], "counts": rle["counts"].decode()}}, 40, 40)
-    assert len(poly) >= 8 and note == ""  # small second part is under 10% of area
+    assert poly is None and note == "unsupported_multipart"
     single = np.zeros((40, 40), np.uint8)
     single[7, 9] = 1
     rle = mask_utils.encode(np.asfortranarray(single))
     poly, note = annotation_to_polygon({"segmentation": {"size": [40, 40], "counts": rle["counts"].decode()}}, 40, 40)
-    assert note == "tiny_pixel_footprint" and len(poly) == 8
+    assert poly is None and note == "tiny_mask"

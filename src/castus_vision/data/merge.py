@@ -25,7 +25,8 @@ def merge_cocos(paths: list[Path]) -> dict:
         inputs.append({"file": str(path), "sha256": sha256_file(path),
                        "dataset": coco["info"]["dataset"],
                        "source_json_sha256": coco["info"].get("source_json_sha256"),
-                       "mapping_sha256": coco["info"].get("mapping_sha256")})
+                       "mapping_sha256": coco["info"].get("mapping_sha256"),
+                       "manual_audit_sha256": coco["info"].get("manual_audit_sha256")})
 
         id_map = {}
         for im in coco["images"]:

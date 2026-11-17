@@ -31,7 +31,9 @@ def main() -> None:
     p.add_argument("--source-json", type=Path)
     p.add_argument("--image-root", type=Path)
     p.add_argument("--mapping", type=Path, help="default: configs/mappings/<dataset>.yaml")
-    p.add_argument("--out-dir", type=Path, default=Path("datasets/internal"))
+    p.add_argument("--manual-audit", type=Path,
+                   help="CSV with file_name,status,reviewer,reviewed_at,notes; required to approve BePLi images")
+    p.add_argument("--out-dir", type=Path, default=Path("datasets/mapping_v2/internal"))
     p.add_argument("--no-check-images", action="store_true", help="skip image existence/size checks")
     a = p.parse_args()
 
@@ -43,7 +45,7 @@ def main() -> None:
     mapping = a.mapping or MAPPINGS_DIR / f"{a.dataset}.yaml"
 
     coco, report = import_coco(a.dataset, source_json, image_root, mapping,
-                               check_images=not a.no_check_images)
+                               check_images=not a.no_check_images, manual_audit_path=a.manual_audit)
     save_json(coco, a.out_dir / f"{a.dataset}.coco.json")
     save_json(report, a.out_dir / f"{a.dataset}.import_report.json")
     summary = {k: v for k, v in report.items() if k not in ("source_label_actions",)}

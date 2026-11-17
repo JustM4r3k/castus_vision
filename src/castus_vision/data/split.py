@@ -1,10 +1,12 @@
-"""Group-aware, seeded, class-balanced train/val/test assignment with frozen-split support."""
+"""Group-aware splits that quarantine unverified and unexportable images."""
 from __future__ import annotations
 
 import random
 from collections import Counter
 
 import numpy as np
+
+from castus_vision.data.mask_export import inspect_mask_export
 
 SPLITS = ("train", "val", "test")
 PRIORITY = {"test": 2, "val": 1, "train": 0}  # when a group spans splits, the stricter one wins
@@ -14,8 +16,8 @@ def assign_splits(coco: dict, groups: dict, ratios: dict, seed: int,
                   existing: dict | None = None) -> tuple[dict, dict, list]:
     """Return (assignment {key: split}, excluded {key: reason}, conflicts).
 
-    - Only images with at least one annotation are eligible. Unlabeled images are never
-      assumed to be negatives; they are reported as excluded.
+    - Only annotated images without unverified labels or unsupported masks are eligible.
+      Unlabeled images are never assumed to be negatives.
     - All images of a duplicate group get the same split.
     - `existing` ({key: split}) pins previously assigned images, so a frozen test set
       is never reshuffled when data is added.
@@ -32,11 +34,25 @@ def assign_splits(coco: dict, groups: dict, ratios: dict, seed: int,
     excluded = {}
     n_ann = Counter(a["image_id"] for a in coco["annotations"])
     cls_count: dict[int, Counter] = {}
+    anns_by_image: dict[int, list[dict]] = {}
     for a in coco["annotations"]:
         cls_count.setdefault(a["image_id"], Counter())[a["category_id"]] += 1
+        anns_by_image.setdefault(a["image_id"], []).append(a)
     for im in coco["images"]:
+        if im.get("has_unverified_objects"):
+            reasons = im.get("unverified_reasons") or ["unverified_objects"]
+            excluded[im["key"]] = "unverified:" + ",".join(reasons)
+            continue
         if n_ann[im["id"]] == 0:
             excluded[im["key"]] = "no_annotations"
+            continue
+        export_issues = sorted({
+            inspected["reason"]
+            for ann in anns_by_image[im["id"]]
+            if (inspected := inspect_mask_export(ann, im["width"], im["height"]))["reason"]
+        })
+        if export_issues:
+            excluded[im["key"]] = "mask_export:" + ",".join(export_issues)
             continue
         v = np.zeros(len(dims))
         v[0] = 1

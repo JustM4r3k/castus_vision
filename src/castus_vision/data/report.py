@@ -40,8 +40,25 @@ def composition_report(coco: dict, assignment: dict, excluded: dict, imgsz: int 
         p["sources_instances"][im["source"]] += 1
         p["size_bins"][b] += 1
         p["size_bins_by_class"][cats[a["category_id"]]][b] += 1
+    image_by_key = {im["key"]: im for im in coco["images"]}
+    excluded_by_source = {}
+    for key, reason in excluded.items():
+        source = image_by_key[key]["source"]
+        source_report = excluded_by_source.setdefault(source, {"images": 0, "reasons": Counter()})
+        source_report["images"] += 1
+        source_report["reasons"][reason] += 1
+    source_totals = Counter(im["source"] for im in coco["images"])
     out = {"imgsz_for_size_bins": imgsz,
            "excluded_images": dict(Counter(excluded.values())),
+           "excluded_by_source": {
+               source: {
+                   "images": item["images"],
+                   "source_images": source_totals[source],
+                   "fraction_of_source_images": item["images"] / source_totals[source],
+                   "reasons": dict(item["reasons"]),
+               }
+               for source, item in sorted(excluded_by_source.items())
+           },
            "splits": {}}
     for s, p in per.items():
         out["splits"][s] = {
@@ -72,6 +89,13 @@ def report_markdown(report: dict, extra: dict | None = None) -> str:
     lines += [f"| {src} | " + " | ".join(str(splits[s]["sources_images"].get(src, 0)) for s in splits) + " |" for src in sources]
     lines += ["", "## Excluded images", ""]
     lines += [f"- {k}: {v}" for k, v in report["excluded_images"].items()] or ["- none"]
+    if report.get("excluded_by_source"):
+        lines += ["", "## Exclusions by dataset", "", "| dataset | images | reasons |", "|---|---:|---|"]
+        for source, item in report["excluded_by_source"].items():
+            lines.append(
+                f"| {source} | {item['images']}/{item['source_images']} "
+                f"({item['fraction_of_source_images']:.1%}) | {item['reasons']} |"
+            )
     for title, data in (extra or {}).items():
         lines += ["", f"## {title}", "", "```", str(data), "```"]
     return "\n".join(lines) + "\n"

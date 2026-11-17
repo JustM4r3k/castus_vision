@@ -1,18 +1,19 @@
-# BePLi v2 (all_plastic_coco.json) -> CASTUS classes.
-# BePLi contains plastic litter only, so glass/metal/paper never occur here.
-# DRAFT: entries marked "# DECIDE" need project-owner confirmation.
+# BePLi v2 source categories -> CASTUS taxonomy.
+# Published BePLi v2 definitions say ALL annotated instances are plastic.
+# 'review' means the object exists, but its training use needs human approval.
+# IMPORTANT: review objects must not be silently converted into background.
 dataset: bepli
 labels:
   "pet_bottle": plastic_bottle
-  "other_bottle": plastic_bottle            # DECIDE: check a sample
+  "other_bottle": plastic_bottle       # other plastic bottles, per dataset scope
   "plastic_bag": plastic_other
   "box_shaped_case": plastic_other
   "other_container": plastic_other
-  "rope": other_trash                            # DECIDE: previous AnnotationMaster map used plastic_other
-  "other_string": other_trash                    # DECIDE
+  "rope": plastic_other               # BePLi ropes are plastic, unlike TACO unknowns
+  "other_string": plastic_other       # same dataset-specific material guarantee
   "fishing_net": plastic_other
   "buoy": plastic_other
   "other_fishing_gear": plastic_other
   "styrene_foam": plastic_other
-  "others": other_trash                          # DECIDE: ambiguous catch-all (23k instances)
-  "fragment": plastic_other                 # DECIDE: 62k tiny instances dominate; consider capping
+  "others": review                    # plastic, but highly heterogeneous; audit before use
+  "fragment": plastic_other           # true plastic fragments; audit size/mask quality separately

@@ -1,4 +1,6 @@
-# Training on the VM
+# Historical A–D training notes
+
+This page describes the original A–D runs and their historical `datasets/yolo` inputs. The updated mapping-v2 builder writes to `datasets/mapping_v2/` and does not replace those files. Review [docs/QUICKSTART.md](docs/QUICKSTART.md) and [docs/MAPPING_POLICY.md](docs/MAPPING_POLICY.md) before starting a new experiment.
 
 Local machine = code + CPU smoke tests only. Real runs happen on the GPU VM.
 
@@ -10,9 +12,10 @@ pip install torch torchvision          # CUDA build matching the VM driver
 pip install -r requirements.txt && pip install -e .
 nvidia-smi                             # note GPU + VRAM, then pick train.batch / train.workers
 
-# 2. download TACO + BePLi and build the dataset (frozen splits are reused)
-python scripts/prepare_dataset.py --raw-root /data/castus_raw
+# 2. For the historical dataset, use only its archived inputs. New mapping-v2 preparation is versioned:
+python scripts/prepare_dataset.py --raw-root /data/castus_raw --skip-download --output-root datasets/mapping_v2
 ```
+Without `--bepli-manual-audit <csv>`, the mapping-v2 default quarantines all BePLi images; see the manual-audit workflow in `docs/QUICKSTART.md`.
 `prepare_dataset.py` takes roughly 20-40 min (TACO: ~1500 Flickr images downloaded one at a time, ~7 min, because
 Flickr throttles parallel connections; BePLi is a 9.5 GB archive). It is resumable: re-run the same command after an interruption. It aborts if any
 image would land in a different split than `configs/splits/splits.json`. `--skip-download` reuses existing raw data.

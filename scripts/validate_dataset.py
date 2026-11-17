@@ -1,6 +1,6 @@
 """Validate an internal COCO file. Exit code 1 if any error is found.
 
-    python scripts/validate_dataset.py datasets/internal/taco.coco.json
+    python scripts/validate_dataset.py datasets/mapping_v2/internal/taco.coco.json
 """
 import argparse
 import json
