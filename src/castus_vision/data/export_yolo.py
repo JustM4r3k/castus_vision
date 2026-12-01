@@ -76,9 +76,14 @@ def export_yolo(coco: dict, assignment: dict, out_dir: Path, link: bool = False)
             raise ValueError(f"{im['key']}: refusing to export an image with unverified objects")
         if not annotation_counts[im["id"]]:
             raise ValueError(f"{im['key']}: refusing to export an image with no annotations")
-        stem = im["key"].replace("/", "_")
-        stem, ext = os.path.splitext(stem)
-        _write_image(image_path(coco, im), out_dir / "images" / split / f"{stem}{ext.lower()}", link)
+        relative = Path(im["key"])
+        image_relative = relative.with_suffix(relative.suffix.lower())
+        label_relative = relative.with_suffix(".txt")
+        image_destination = out_dir / "images" / split / image_relative
+        label_destination = out_dir / "labels" / split / label_relative
+        image_destination.parent.mkdir(parents=True, exist_ok=True)
+        label_destination.parent.mkdir(parents=True, exist_ok=True)
+        _write_image(image_path(coco, im), image_destination, link)
         lines = []
         for a in anns.get(im["id"], []):
             poly, note = annotation_to_polygon(a, im["width"], im["height"])
@@ -87,7 +92,7 @@ def export_yolo(coco: dict, assignment: dict, out_dir: Path, link: bool = False)
             if note:
                 stats[note] += 1
             lines.append(f"{a['category_id']} " + " ".join(f"{v:.6f}" for v in poly))
-        (out_dir / "labels" / split / f"{stem}.txt").write_text("\n".join(lines) + ("\n" if lines else ""))
+        label_destination.write_text("\n".join(lines) + ("\n" if lines else ""), encoding="utf-8")
         stats[f"images_{split}"] += 1
         stats["instances"] += len(lines)
 

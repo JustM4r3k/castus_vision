@@ -1,2 +1,16 @@
 runs/
 runs.zip
+datasets/*
+!datasets/_incoming/
+datasets/_incoming/*
+!datasets/_incoming/README.md
+final_dataset/
+models/
+inspection/
+predictinput/*
+!predictinput/README.md
+predictoutput/
+inspection/
+comparison/
+__pycache__/
+.pytest_cache/

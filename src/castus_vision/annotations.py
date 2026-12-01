@@ -32,7 +32,10 @@ def normalize_annotation(segmentation, bbox, width: int, height: int,
         for poly in segmentation:
             if not isinstance(poly, list) or len(poly) < 6 or len(poly) % 2:
                 raise AnnotationError("bad_polygon")
-            arr = np.asarray(poly, dtype=float)
+            try:
+                arr = np.asarray(poly, dtype=float)
+            except (TypeError, ValueError) as error:
+                raise AnnotationError("bad_polygon_coordinates") from error
             if not np.isfinite(arr).all():
                 raise AnnotationError("non_finite_coordinates")
             arr[0::2] *= sx
@@ -43,7 +46,10 @@ def normalize_annotation(segmentation, bbox, width: int, height: int,
             arr[0::2] = arr[0::2].clip(0, width)
             arr[1::2] = arr[1::2].clip(0, height)
             polygons.append(arr.tolist())
-        rle = mask_utils.merge(mask_utils.frPyObjects(polygons, height, width))
+        try:
+            rle = mask_utils.merge(mask_utils.frPyObjects(polygons, height, width))
+        except (TypeError, ValueError, IndexError) as error:
+            raise AnnotationError("bad_polygon") from error
         out_seg = polygons
     elif isinstance(segmentation, dict):
         if sx != 1.0 or sy != 1.0:
@@ -52,24 +58,40 @@ def normalize_annotation(segmentation, bbox, width: int, height: int,
             raise AnnotationError("rle_size_mismatch")
         counts = segmentation.get("counts")
         if isinstance(counts, list):
-            rle = mask_utils.frPyObjects(segmentation, height, width)
+            try:
+                rle = mask_utils.frPyObjects(segmentation, height, width)
+            except (TypeError, ValueError, IndexError) as error:
+                raise AnnotationError("bad_rle") from error
         elif isinstance(counts, (str, bytes)):
             rle = {"size": [height, width],
                    "counts": counts.encode() if isinstance(counts, str) else counts}
         else:
             raise AnnotationError("bad_rle")
-        out_seg = {"size": [height, width],
-                   "counts": rle["counts"].decode() if isinstance(rle["counts"], bytes) else rle["counts"]}
+        try:
+            out_seg = {"size": [height, width],
+                       "counts": rle["counts"].decode() if isinstance(rle["counts"], bytes) else rle["counts"]}
+            area = float(mask_utils.area(rle))
+        except (KeyError, TypeError, ValueError, IndexError) as error:
+            raise AnnotationError("bad_rle") from error
     else:
         raise AnnotationError("unsupported_segmentation")
 
-    area = float(mask_utils.area(rle))
+    if not isinstance(segmentation, dict):
+        area = float(mask_utils.area(rle))
     if area <= 0:
         raise AnnotationError("empty_mask")
-    x, y, w, h = (float(v) for v in mask_utils.toBbox(rle))
+    try:
+        x, y, w, h = (float(v) for v in mask_utils.toBbox(rle))
+    except (TypeError, ValueError, IndexError) as error:
+        raise AnnotationError("bad_segmentation") from error
 
     mismatch = False
-    if bbox is not None and len(bbox) == 4:
-        sb = [bbox[0] * sx, bbox[1] * sy, bbox[2] * sx, bbox[3] * sy]
-        mismatch = any(abs(a - b) > BBOX_TOLERANCE_PX for a, b in zip(sb, (x, y, w, h)))
+    if bbox is not None:
+        try:
+            if len(bbox) == 4:
+                sb = [float(bbox[0]) * sx, float(bbox[1]) * sy,
+                      float(bbox[2]) * sx, float(bbox[3]) * sy]
+                mismatch = any(abs(a - b) > BBOX_TOLERANCE_PX for a, b in zip(sb, (x, y, w, h)))
+        except (TypeError, ValueError) as error:
+            raise AnnotationError("bad_bbox") from error
     return {"segmentation": out_seg, "bbox": [x, y, w, h], "area": area, "bbox_mismatch": mismatch}

@@ -2,3 +2,10 @@ numpy
 pillow
 PyYAML
 pycocotools
+opencv-python-headless
+
+[test]
+pytest
+
+[training]
+ultralytics==8.4.177

@@ -1,0 +1,5 @@
+name: castus_3classes
+classes:
+  - plastic_bottle
+  - can
+  - other_trash

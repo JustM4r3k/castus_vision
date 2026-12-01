@@ -4,10 +4,14 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "castus_vision"
-version = "0.1.0"
-description = "CASTUS beach-litter instance segmentation pipeline"
+version = "0.2.0"
+description = "Configurable CASTUS instance-segmentation experimentation framework"
 requires-python = ">=3.10"
-dependencies = ["numpy", "pillow", "PyYAML", "pycocotools"]
+dependencies = ["numpy", "pillow", "PyYAML", "pycocotools", "opencv-python-headless"]
+
+[project.optional-dependencies]
+training = ["ultralytics==8.4.177"]
+test = ["pytest"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

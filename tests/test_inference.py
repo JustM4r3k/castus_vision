@@ -36,7 +36,7 @@ class _Result:
     masks = _Masks()
     names = {3: "metal_other"}
 
-    def plot(self):
+    def plot(self, **kwargs):
         return np.zeros((12, 16, 3), dtype=np.uint8)
 
 
@@ -51,3 +51,23 @@ def test_prediction_outputs_include_original_coordinates_and_mask(tmp_path):
     assert prediction["confidence"] == 0.875
     assert prediction["bbox_xyxy"] == [1, 2, 8, 9]
     assert (tmp_path / prediction["mask_file"]).is_file()
+    assert (tmp_path / "masks.png").is_file()
+    assert (tmp_path / "overlay.png").is_file()
+
+
+def test_prediction_without_instances_writes_empty_structured_outputs(tmp_path):
+    import json
+
+    class EmptyResult:
+        orig_shape = (12, 16)
+        boxes = None
+        masks = None
+        names = {}
+
+        def plot(self, **kwargs):
+            return np.zeros((12, 16, 3), dtype=np.uint8)
+
+    _, record = save_prediction_outputs(EmptyResult(), tmp_path)
+    result = json.loads(record.read_text(encoding="utf-8"))
+    assert result["predictions"] == []
+    assert Image.open(tmp_path / "masks.png").size == (16, 12)

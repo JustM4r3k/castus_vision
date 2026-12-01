@@ -125,7 +125,7 @@ def test_export_writes_a_supported_instance_without_dropping_its_label(tmp_path)
         "categories": [{"id": 0, "name": "can"}],
     }
     stats = export_yolo(coco, {"t/a.png": "train"}, tmp_path / "yolo")
-    label = (tmp_path / "yolo/labels/train/t_a.txt").read_text(encoding="utf-8")
+    label = (tmp_path / "yolo/labels/train/t/a.txt").read_text(encoding="utf-8")
     assert stats["instances"] == 1
     assert label.startswith("0 ") and len(label.split()) >= 7
 

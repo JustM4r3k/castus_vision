@@ -11,8 +11,7 @@ from castus_vision.taxonomy import load_taxonomy
 
 def test_taxonomy_ids_fixed():
     t = load_taxonomy()
-    assert t == {0: "can", 1: "plastic_bottle", 2: "glass", 3: "metal_other",
-                 4: "paper_cardboard", 5: "plastic_other", 6: "other_trash"}
+    assert t == {0: "plastic_bottle", 1: "can", 2: "other_trash"}
 
 
 def test_polygon_ok_and_bbox_from_mask():
@@ -70,7 +69,7 @@ def test_import_and_validate(tmp_path):
     coco, report = import_coco("t", src, root, mp)
     assert report["rejected_images"] == {"missing_file": 1}
     assert report["rescaled_images"] == 1
-    assert [a["category_id"] for a in coco["annotations"]] == [0, 0]
+    assert [a["category_id"] for a in coco["annotations"]] == [1, 1]
     assert all(i["has_unverified_objects"] for i in coco["images"])  # review/ignore objects present
     assert coco["images"][0]["unverified_reasons"] == ["review:Mystery"]
     assert coco["images"][1]["unverified_reasons"] == ["ignore:Unlabeled"]
@@ -118,7 +117,10 @@ def test_bepli_images_require_a_complete_manual_audit(tmp_path):
                          "segmentation": [[2, 2, 12, 2, 12, 12, 2, 12]]}],
     }), encoding="utf-8")
     mapping = tmp_path / "mapping.yaml"
-    mapping.write_text("dataset: bepli\nlabels:\n  pet_bottle: plastic_bottle\n", encoding="utf-8")
+    mapping.write_text(
+        "require_complete_audit: true\nlabels:\n  pet_bottle: plastic_bottle\n",
+        encoding="utf-8",
+    )
     pending, pending_report = import_coco("bepli", source, root, mapping)
     assert pending["images"][0]["unverified_reasons"] == ["manual_audit:pending"]
     assert pending_report["manual_audit_statuses"] == {"pending": 1}
