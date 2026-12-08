@@ -7,8 +7,7 @@ CASTUS Vision is a small, configurable framework for litter instance-segmentatio
 ```powershell
 git clone https://github.com/JustM4r3k/castus_vision.git
 cd castus_vision
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
+python3.10 -m venv venv && source venv/bin/activate
 python -m pip install --upgrade pip
 ```
 
