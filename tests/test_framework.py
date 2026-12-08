@@ -98,9 +98,12 @@ def test_build_creates_deterministic_dynamic_class_dataset(tmp_path):
     assert not (tmp_path / "final_dataset").exists()
     created = build_dataset(config)
     assert created["build_id"] == dry["build_id"]
+    dataset_dir = tmp_path / "final_dataset" / created["build_id"]
+    data = yaml.safe_load((dataset_dir / "data.yaml").read_text(encoding="utf-8"))
+    assert data["path"] == str(dataset_dir.resolve())
+    assert (dataset_dir / data["val"]).is_dir()
     label = (
-        tmp_path / "final_dataset" / created["build_id"] / "labels"
-        / "train" / "tiny" / "one.txt"
+        dataset_dir / "labels" / "train" / "tiny" / "one.txt"
     )
     assert label.is_file() and label.read_text(encoding="utf-8").startswith("0 ")
     assert build_dataset(config)["already_built"]

@@ -1,5 +1,6 @@
-name: castus_3classes
+name: castus_4classes_howa
 classes:
-  - plastic_bottle
-  - can
-  - other_trash
+  - carton
+  - glass
+  - metal
+  - plastic

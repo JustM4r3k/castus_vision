@@ -1,10 +1,10 @@
 experiment:
-  name: taco_3classes_001
-  purpose: Baseline instance-segmentation experiment.
+  name: howa_4classes_001
+  purpose: Baseline howa 4-classes experiment.
 
 taxonomy: config/taxonomy.yaml
 datasets:
-  - taco
+  - howa
 
 split:
   train: 0.70

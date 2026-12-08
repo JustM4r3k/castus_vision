@@ -164,7 +164,7 @@ def build_dataset(config: dict, dry_run: bool = False, link: bool = False) -> di
         build_root.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(prefix=f".{build_id}-", dir=build_root) as stage_name:
             stage = Path(stage_name)
-            export_yolo(coco, assignment, stage, link=link)
+            export_yolo(coco, assignment, stage, link=link, dataset_root=output)
             save_json(manifest_content, stage / "dataset_manifest.json")
             save_json(report, stage / "dataset_summary.json")
             taxonomy_copy = {

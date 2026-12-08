@@ -54,7 +54,13 @@ def _write_image(src: Path, dst: Path, link: bool) -> None:
     shutil.copy2(src, dst)
 
 
-def export_yolo(coco: dict, assignment: dict, out_dir: Path, link: bool = False) -> dict:
+def export_yolo(
+    coco: dict,
+    assignment: dict,
+    out_dir: Path,
+    link: bool = False,
+    dataset_root: Path | None = None,
+) -> dict:
     out_dir = Path(out_dir)
     for sub in ("images", "labels"):
         shutil.rmtree(out_dir / sub, ignore_errors=True)
@@ -97,7 +103,12 @@ def export_yolo(coco: dict, assignment: dict, out_dir: Path, link: bool = False)
         stats["instances"] += len(lines)
 
     names = {c["id"]: c["name"] for c in coco["categories"]}
-    data = {"path": str(out_dir.resolve()), "train": "images/train", "val": "images/val",
-            "test": "images/test", "names": names}
+    data = {
+        "path": str((dataset_root or out_dir).resolve()),
+        "train": "images/train",
+        "val": "images/val",
+        "test": "images/test",
+        "names": names,
+    }
     (out_dir / "data.yaml").write_text(yaml.safe_dump(data, sort_keys=False))
     return dict(stats)
